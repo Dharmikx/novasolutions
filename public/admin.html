@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Nova Solutions Enquiries</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300..800&display=swap">
+<style>
+:root{--bg:#0A1126;--surface:#101A38;--line:rgba(244,242,238,.12);--fg:#F4F2EE;--mute:#A7AFC8;--gold:#D4AF6A;--ink:#0E1630;--ok:#6FD3A0;--warn:#F2A65A;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;padding:32px 16px 80px}
+h1{font-weight:300;font-size:28px;letter-spacing:-.02em;margin:0}
+h1 b{font-weight:500;color:var(--gold)}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:24px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input,select,button{font:inherit;color:inherit}
+input,select{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:0}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn{border:0;border-radius:999px;padding:10px 20px;font-weight:700;cursor:pointer;background:var(--gold);color:var(--ink)}
+.btn.ghost{background:none;border:1px solid rgba(244,242,238,.28);color:var(--fg)}
+.btn.danger{background:none;border:1px solid rgba(242,122,122,.5);color:#F27A7A}
+.btn[disabled]{opacity:.5;cursor:default}
+.login{max-width:420px;margin:12vh auto 0;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:28px;display:flex;flex-direction:column;gap:14px}
+.login p{margin:0;color:var(--mute)}
+.msg{color:#F27A7A;min-height:1.4em;margin:0}
+.list{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px;display:grid;gap:10px}
+.card.new{border-color:rgba(212,175,106,.45)}
+.row{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;align-items:baseline}
+.who{font-weight:700;font-size:17px}
+.when{color:var(--mute);font-size:13px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--mute);font-size:14px}
+.meta b{color:var(--fg);font-weight:600;user-select:all;word-break:break-all}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{font-size:12px;font-weight:600;padding:4px 12px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
+.text{white-space:pre-wrap;word-break:break-word;margin:0}
+.act{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.empty{color:var(--mute);text-align:center;padding:60px 0}
+.pager{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:24px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="login" class="login">
+    <h1>Nova <b>Enquiries</b></h1>
+    <p>Enter the admin key from your server settings.</p>
+    <form id="lf" style="display:flex;flex-direction:column;gap:12px">
+      <input id="key" type="password" autocomplete="current-password" placeholder="Admin key" aria-label="Admin key" required>
+      <button class="btn" type="submit">Open dashboard</button>
+    </form>
+    <p class="msg" id="lmsg" role="alert"></p>
+  </div>
+
+  <div id="app" hidden>
+    <div class="top">
+      <h1>Nova <b>Enquiries</b> <span id="count" style="font-size:15px;color:var(--mute)"></span></h1>
+      <div class="bar">
+        <select id="filter" aria-label="Filter by status">
+          <option value="">All</option><option value="new">New</option><option value="contacted">Contacted</option><option value="closed">Closed</option>
+        </select>
+        <button class="btn ghost" id="refresh" type="button">Refresh</button>
+        <button class="btn ghost" id="out" type="button">Sign out</button>
+      </div>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="pager" id="pager" hidden>
+      <button class="btn ghost" id="prev" type="button">Previous</button>
+      <span id="pg"></span>
+      <button class="btn ghost" id="next" type="button">Next</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var key='',page=1,pages=1;
+try{key=sessionStorage.getItem('nova-admin-key')||''}catch(e){}
+
+function api(path,opt){
+  opt=opt||{};
+  opt.headers={'x-admin-key':key,'Content-Type':'application/json'};
+  return fetch(path,opt).then(function(r){
+    return r.json().catch(function(){return {}}).then(function(d){
+      if(!r.ok){var e=new Error(d.error||'Request failed');e.status=r.status;throw e;}
+      return d;
+    });
+  });
+}
+function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
+
+function render(items){
+  var list=$('#list');list.textContent='';
+  if(!items.length){list.appendChild(el('div','empty','No enquiries here yet.'));return;}
+  items.forEach(function(it){
+    var c=el('article','card'+(it.status==='new'?' new':''));
+    var r=el('div','row');
+    var who=el('div','who',it.name+(it.company?' · '+it.company:''));
+    r.appendChild(who);
+    r.appendChild(el('div','when',new Date(it.createdAt).toLocaleString()));
+    c.appendChild(r);
+    var m=el('div','meta');
+    var s1=el('span','', 'Contact: ');s1.appendChild(el('b','',it.contact));m.appendChild(s1);
+    c.appendChild(m);
+    if(it.services&&it.services.length){var t=el('div','tags');it.services.forEach(function(x){t.appendChild(el('span','',x))});c.appendChild(t);}
+    c.appendChild(el('p','text',it.message));
+    var a=el('div','act');
+    var sel=el('select');sel.setAttribute('aria-label','Status');
+    ['new','contacted','closed'].forEach(function(v){var o=el('option','',v.charAt(0).toUpperCase()+v.slice(1));o.value=v;if(v===it.status)o.selected=true;sel.appendChild(o);});
+    sel.addEventListener('change',function(){
+      api('/api/inquiries/'+it._id,{method:'PATCH',body:JSON.stringify({status:sel.value})}).then(load).catch(function(e){alert(e.message)});
+    });
+    a.appendChild(sel);
+    var del=el('button','btn danger','Delete');del.type='button';
+    var armed=false;
+    del.addEventListener('click',function(){
+      if(!armed){armed=true;del.textContent='Click again to confirm';setTimeout(function(){armed=false;del.textContent='Delete'},3500);return;}
+      api('/api/inquiries/'+it._id,{method:'DELETE'}).then(load).catch(function(e){alert(e.message)});
+    });
+    a.appendChild(del);
+    c.appendChild(a);
+    list.appendChild(c);
+  });
+}
+function load(){
+  var q='?page='+page+'&limit=20'+($('#filter').value?'&status='+$('#filter').value:'');
+  return api('/api/inquiries'+q).then(function(d){
+    pages=d.pages;page=d.page;
+    $('#count').textContent='('+d.total+')';
+    render(d.items);
+    $('#pager').hidden=d.pages<=1;
+    $('#pg').textContent='Page '+d.page+' of '+d.pages;
+    $('#prev').disabled=d.page<=1;$('#next').disabled=d.page>=d.pages;
+  });
+}
+function open(){
+  $('#login').hidden=true;$('#app').hidden=false;
+  load().catch(function(e){
+    if(e.status===401||e.status===503){signOut(e.message);}else{$('#list').textContent='';$('#list').appendChild(el('div','empty',e.message));}
+  });
+}
+function signOut(msg){
+  key='';try{sessionStorage.removeItem('nova-admin-key')}catch(e){}
+  $('#app').hidden=true;$('#login').hidden=false;$('#lmsg').textContent=msg||'';
+}
+$('#lf').addEventListener('submit',function(e){
+  e.preventDefault();key=$('#key').value.trim();$('#lmsg').textContent='';
+  api('/api/inquiries?limit=1').then(function(){try{sessionStorage.setItem('nova-admin-key',key)}catch(e){}open();}).catch(function(err){$('#lmsg').textContent=err.message;});
+});
+$('#filter').addEventListener('change',function(){page=1;load()});
+$('#refresh').addEventListener('click',load);
+$('#out').addEventListener('click',function(){signOut('')});
+$('#prev').addEventListener('click',function(){if(page>1){page--;load()}});
+$('#next').addEventListener('click',function(){if(page<pages){page++;load()}});
+if(key){open();}
+})();
+</script>
+</body>
+</html>

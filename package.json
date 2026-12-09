@@ -1,0 +1,19 @@
+{
+  "name": "nova-solutions-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nova Solutions website with an Express + MongoDB enquiry API (Vercel ready)",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "helmet": "^7.1.0",
+    "mongoose": "^8.5.1",
+    "nodemailer": "^6.9.14"
+  }
+}
